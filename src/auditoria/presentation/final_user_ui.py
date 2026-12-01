@@ -3,7 +3,7 @@ import hashlib
 import streamlit as st
 from auditoria.application.hybrid import generate_hybrid
 from auditoria.presentation.compatible_ui import show_table
-from auditoria.domain.compare import normalize_text
+from auditoria.application.results import split_hybrid_rows
 
 
 def final_user_workspace():
@@ -24,13 +24,7 @@ def final_user_workspace():
         finally:bar.empty()
     result=st.session_state.get('final_result')
     if result:
-        visible=[row for row in result.rows if normalize_text(row.get('Producto') or '')
-                 not in ('','producto por identificar','producto sin nombre')]
-        pending=[]
-        discrepancies=[]
-        for row in visible:
-            target=pending if row.get('Descripción de la incoherencia','').strip().startswith('Revisión pendiente:') else discrepancies
-            target.append(row)
+        discrepancies,pending=split_hybrid_rows(result.rows)
         st.caption(f'{result.pages} páginas procesadas · {result.agreed_fields} campos con acuerdo entre ambas lecturas. Se omiten los productos sin identificar. Marca y vigencia pueden quedar sin evaluar si no se leen; el acuerdo entre dos lecturas no garantiza exactitud.')
         st.subheader('Incoherencias encontradas del consenso')
         if discrepancies:show_table(discrepancies)

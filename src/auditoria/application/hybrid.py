@@ -19,6 +19,21 @@ FIELDS={'name':('DESCRIPCION','Nombre'), 'brand':('MARCA','Marca'),
         'presentation':('PRESENTACION','Presentación'), 'price':('PRECIO_COP','Precio'),
         'discount':('DESCUENTO_PCT','Descuento')}
 
+EXTRACTION_VERSION='hybrid-contrast-2'
+
+
+def refine_numbers(product,words,supplementary,size):
+    """Contrastar pasadas de una misma rama, sin importar nombres ni votar con Excel.
+
+    Una lectura válida distinta no se descarta por mayoría: queda pendiente.
+    Solo se recuperan precio y porcentaje explícitos, nunca promociones «hasta».
+    """
+    numbers=numeric_findings(words+supplementary,size)
+    for attr,kind in [('price','precio'),('discount','descuento')]:
+        values={parse_number(n.value,money=attr=='price') for n in numbers if n.kind==kind}
+        setattr(product,attr,values.pop() if len(values)==1 else None)
+    return product
+
 
 def catalog_from_excel(data,filename):
     sheets=get_sheets(data,filename)
@@ -138,7 +153,8 @@ def generate_hybrid(excel_bytes,filename,pdf_bytes,*,reader=None,refiner=None,pa
             image=image.rotate(rotation,expand=True)
             page_words=variants[rotation]
             # Detectar geometría no comparte lecturas con el OCR de cada recorte.
-            geometry_words=page_words+refiner(image)
+            page_refinements=refiner(image)
+            geometry_words=page_words+page_refinements
             cards=catalog_regions(image,geometry_words,numeric_findings(geometry_words,image.size))
             if not cards:cards=[CardRegion(1,(0,0,image.width,image.height),'pagina_completa')]
             page_agreed=0
@@ -152,6 +168,13 @@ def generate_hybrid(excel_bytes,filename,pdf_bytes,*,reader=None,refiner=None,pa
                 crop_words=reader(region,(0,))[0]
                 first=parse_reading(local,region.size,page)
                 second=parse_reading(crop_words,region.size,page)
+                # Las pasadas de página y de tarjeta provienen de imágenes separadas.
+                # No compartir la lectura de una rama con la otra para simular consenso.
+                extra_local=[Word(w.text,(w.box[0]-card.box[0],w.box[1]-card.box[1],w.box[2]-card.box[0],w.box[3]-card.box[1]),w.line,w.source)
+                             for w in page_refinements if inside(w,card.box)]
+                first=refine_numbers(first,local,extra_local,region.size)
+                if first.price is None or first.discount is None or second.price is None or second.discount is None:
+                    second=refine_numbers(second,crop_words,refiner(region),region.size)
                 _,found,count=consensus(first,second,database)
                 rows.extend(found);agreed+=count;page_agreed+=count;regions+=1
             if not page_agreed:incomplete+=1

@@ -1,0 +1,6 @@
+{
+  "script_url": "https://script.google.com/macros/s/REEMPLAZAR_ID_DESPLIEGUE/exec",
+  "secret": "REEMPLAZAR_POR_LA_CLAVE_DE_SCRIPT_PROPERTIES",
+  "poll_seconds": 30,
+  "timeout_seconds": 180
+}

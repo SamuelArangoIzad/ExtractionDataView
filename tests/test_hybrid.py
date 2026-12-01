@@ -5,7 +5,7 @@ from io import BytesIO
 import pymupdf
 import xlsxwriter
 from streamlit.testing.v1 import AppTest
-from auditoria.application.hybrid import consensus,parse_reading,catalog_from_excel,generate_hybrid,HybridResult
+from auditoria.application.hybrid import consensus,parse_reading,catalog_from_excel,generate_hybrid,HybridResult,refine_numbers
 from auditoria.infrastructure.layout_ocr import Word
 from auditoria.domain.models import Product
 
@@ -14,6 +14,30 @@ EAN='7701021114174'
 
 
 class HybridTests(TestCase):
+    def test_refinements_recover_explicit_price_and_discount(self):
+        p=refine_numbers(Product(ean=EAN),[],[Word('$6.600',(10,10,110,40),100000),Word('15%',(10,70,70,100),100001)],(400,600))
+        self.assertEqual(p.price,6600)
+        self.assertEqual(p.discount,15)
+        self.assertEqual(p.ean,EAN)
+
+    def test_contradictory_refinement_remains_pending(self):
+        p=refine_numbers(Product(price=6600),[Word('$6.600',(10,10,110,40),0)],
+                         [Word('$8.600',(10,10,110,40),100000)],(400,600))
+        self.assertIsNone(p.price)
+
+    def test_refinement_does_not_infer_currency_or_fixed_until_discount(self):
+        p=refine_numbers(Product(),[],[Word('6600',(10,10,110,40),100000),
+            Word('hasta',(0,100,80,120),100001),Word('20%',(0,125,80,155),100001)],(400,600))
+        self.assertIsNone(p.price)
+        self.assertIsNone(p.discount)
+
+    def test_one_branch_refinement_cannot_create_consensus_alone(self):
+        a=refine_numbers(Product(ean=EAN),[],[Word('$6.600',(10,10,110,40),100000)],(400,600))
+        b=refine_numbers(Product(ean=EAN),[],[],(400,600))
+        merged,rows,_=consensus(a,b,[Product(ean=EAN,price=9900)])
+        self.assertIsNone(merged.price)
+        self.assertTrue(any(r['Campo']=='Precio' and 'Revisión pendiente' in r['Descripción de la incoherencia'] for r in rows))
+
     def test_two_differences_same_product_and_exact_identity(self):
         p=Product(ean=EAN,name='Pañal',price=10000,discount=10,page=2)
         merged,rows,count=consensus(p,p,[Product(ean=EAN,name='Pañal',price=11000,discount=15)])

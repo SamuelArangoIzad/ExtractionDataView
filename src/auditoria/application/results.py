@@ -12,6 +12,18 @@ FIELD_NAMES = {
 }
 
 
+def split_hybrid_rows(rows):
+    """Mismo filtro y orden para la interfaz y el informe entregado por Forms."""
+    from ..domain.compare import normalize_text
+    differences, pending = [], []
+    for row in rows:
+        if normalize_text(row.get('Producto') or '') in ('', 'producto por identificar', 'producto sin nombre'):
+            continue
+        target = pending if row.get('Descripción de la incoherencia', '').strip().startswith('Revisión pendiente:') else differences
+        target.append(row)
+    return differences, pending
+
+
 def display_value(value, field):
     text = str(value).strip() if value is not None else ''
     if text in ('', 'None'):

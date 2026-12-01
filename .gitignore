@@ -3,3 +3,6 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 tmp/
+config/google_forms.local.json
+runtime/
+*.xlsx.inspect.ndjson

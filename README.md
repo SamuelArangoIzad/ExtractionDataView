@@ -232,6 +232,26 @@ conserva sus dependencias propias y requiere Tesseract; no fue validado en estas
 
 ## Tarjetas y promociones: detección guiada por OCR local
 
+### Google Forms con procesamiento local
+
+La misma búsqueda híbrida se puede ejecutar desde un formulario de Google. El
+usuario adjunta Excel y PDF; un proceso en este computador recoge la solicitud
+y entrega al correo elegido un Excel adjunto con **Incoherencias** y
+**Revisiones pendientes**, manteniendo el filtro de productos sin identificar.
+
+La integración y sus pruebas están en el repositorio. Requiere crear y autorizar
+el formulario/Apps Script en la cuenta del responsable. Si ya está configurado,
+actualice el código y la implementación según la guía para activar los cambios.
+No publica localhost ni abre puertos. Los archivos pasan por Drive y el OCR se
+ejecuta en el computador, que debe permanecer encendido y sin suspensión.
+
+Consulte [la guía paso a paso](docs/GOOGLE_FORMS.md). Después de configurarla:
+
+```powershell
+.\.venv\Scripts\python.exe google_forms_worker.py --check
+.\.venv\Scripts\python.exe google_forms_worker.py
+```
+
 ### Prueba usuario final
 
 Seleccione **PRUEBA USUARIO FINAL** en el menú. Este flujo solo muestra dos cargas
